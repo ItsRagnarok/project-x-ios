@@ -108,10 +108,12 @@ jobs:
   testflight:
     needs: plan
     if: needs.plan.outputs.ready == 'true'
-    runs-on: macos-26
+    runs-on: ${{ fromJSON(needs.plan.outputs.mac)[0] }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - if: fromJSON(needs.plan.outputs.mac)[0] == 'xcode-27'
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
       - run: npm ci --no-audit --no-fund
