@@ -1,0 +1,11 @@
+appId: ro.electrofield.projectx
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "Trimite codul", timeout: 60000 }
+- tapOn: "nume@firma.ro"
+- inputText: "demo@electrofield.ro"
+- tapOn: "Trimite codul"
+- extendedWaitUntil: { visible: "Intră", timeout: 10000 }
+- inputText: "246810"
+- tapOn: "Intră"
+- extendedWaitUntil: { visible: "Cost lunar", timeout: 20000 }

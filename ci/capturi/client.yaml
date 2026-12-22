@@ -1,0 +1,21 @@
+appId: ro.electrofield.projectx
+---
+- launchApp: { clearState: true }
+- extendedWaitUntil: { visible: "Trimite codul", timeout: 60000 }
+- takeScreenshot: 01-logare
+- runFlow: _intra.yaml
+- waitForAnimationToEnd
+- takeScreenshot: 02-client-acasa
+- tapOn: "(?-i)Servicii"
+- waitForAnimationToEnd
+- takeScreenshot: 03-client-servicii
+- tapOn: "(?-i)Facturi"
+- waitForAnimationToEnd
+- takeScreenshot: 04-client-facturi
+- tapOn: { text: "Am plătit", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 05-client-am-platit
+- tapOn: "Anulează"
+- tapOn: "(?-i)Cont"
+- waitForAnimationToEnd
+- takeScreenshot: 06-cont

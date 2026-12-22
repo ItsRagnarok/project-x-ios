@@ -1,0 +1,21 @@
+appId: ro.electrofield.projectx
+---
+- runFlow: _intra.yaml
+- tapOn: "(?-i)Cont"
+- tapOn: "Administrator"
+- waitForAnimationToEnd
+- tapOn: "(?-i)Clienți"
+- waitForAnimationToEnd
+- takeScreenshot: 11-admin-clienti
+- tapOn: "(?-i)Plăți"
+- waitForAnimationToEnd
+- takeScreenshot: 12-admin-plati
+- tapOn: "(?-i)Servicii"
+- waitForAnimationToEnd
+- takeScreenshot: 13-admin-servicii
+- tapOn: "(?-i)Acasă"
+- waitForAnimationToEnd
+- takeScreenshot: 10-admin-acasa
+- tapOn: ".*Total încasat luna curentă.*"
+- waitForAnimationToEnd
+- takeScreenshot: 14-admin-bani

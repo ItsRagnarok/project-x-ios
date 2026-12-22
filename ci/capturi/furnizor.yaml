@@ -1,0 +1,14 @@
+appId: ro.electrofield.projectx
+---
+- runFlow: _intra.yaml
+- tapOn: "(?-i)Cont"
+- tapOn: "Furnizor"
+- tapOn: "(?-i)Acasă"
+- waitForAnimationToEnd
+- takeScreenshot: 07-furnizor-acasa
+- tapOn: "(?-i)Clienți"
+- waitForAnimationToEnd
+- takeScreenshot: 08-furnizor-clienti
+- tapOn: { text: ".*Actualizează stadiul.*", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 09-furnizor-stadiu
