@@ -1,7 +1,7 @@
 # Aplicația iOS, construită pe Mac-ul gratuit din GitHub (fără Mac, fără Expo).
 #   simulator  → pornește aplicația pe un iPhone simulat, intră în contul demo și face capturi
 #   testflight → o semnează și o urcă în TestFlight (NU o publică în App Store)
-# Pornește din Actions → iOS → Run workflow, sau când se schimbă ci/build.txt (primul rând = ce rulează).
+# Pornește din Actions → iOS → Run workflow, sau când se schimbă ci/build.txt (rândul 1 = ce rulează, rândul 3 = pe ce Mac).
 name: iOS
 on:
   workflow_dispatch:
@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       ce: ${{ steps.ce.outputs.ce }}
+      mac: ${{ steps.ce.outputs.mac }}
       ready: ${{ steps.apple.outputs.ready }}
       team: ${{ steps.apple.outputs.team }}
     steps:
@@ -32,7 +33,9 @@ jobs:
       - id: ce
         env:
           CE: ${{ inputs.ce }}
-        run: echo "ce=${CE:-$(head -n1 ci/build.txt | tr -d '[:space:]')}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "ce=${CE:-$(sed -n 1p ci/build.txt | tr -d '[:space:]')}" >> "$GITHUB_OUTPUT"
+          echo "mac=$(sed -n 3p ci/build.txt)" >> "$GITHUB_OUTPUT"
       - id: apple
         name: Verifică legătura cu Apple
         if: steps.ce.outputs.ce == 'testflight'
@@ -45,11 +48,10 @@ jobs:
   simulator:
     needs: plan
     if: needs.plan.outputs.ce == 'simulator'
-    # două feluri de Mac: care e liber primul face capturile
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-26, macos-26-intel]
+        mac: ${{ fromJSON(needs.plan.outputs.mac) }}
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 75
     steps:
