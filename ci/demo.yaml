@@ -1,0 +1,53 @@
+# Trece prin aplicație, în contul demo, pe iPhone-ul simulat.
+appId: ro.electrofield.projectx
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil: { visible: "Trimite codul", timeout: 60000 }
+- takeScreenshot: 01-logare
+- tapOn: "nume@firma.ro"
+- inputText: "demo@electrofield.ro"
+- tapOn: "Trimite codul"
+- extendedWaitUntil: { visible: "Intră", timeout: 10000 }
+- inputText: "246810"
+- tapOn: "Intră"
+- extendedWaitUntil: { visible: "Cost lunar", timeout: 20000 }
+- takeScreenshot: 02-client-acasa
+- tapOn: "Servicii"
+- waitForAnimationToEnd
+- takeScreenshot: 03-client-servicii
+- tapOn: "Facturi"
+- waitForAnimationToEnd
+- takeScreenshot: 04-client-facturi
+- tapOn: { text: "Am plătit", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 05-client-am-platit
+- tapOn: "Anulează"
+- tapOn: "Cont"
+- waitForAnimationToEnd
+- takeScreenshot: 06-cont
+- tapOn: "Furnizor"
+- tapOn: "Acasă"
+- waitForAnimationToEnd
+- takeScreenshot: 07-furnizor-acasa
+- tapOn: "Clienți"
+- waitForAnimationToEnd
+- tapOn: { text: ".*Actualizează stadiul.*", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 08-furnizor-stadiu
+- tapOn: "Anulează"
+- tapOn: "Cont"
+- tapOn: "Administrator"
+- tapOn: "Acasă"
+- waitForAnimationToEnd
+- takeScreenshot: 09-admin-acasa
+- tapOn: ".*Total încasat luna curentă.*"
+- waitForAnimationToEnd
+- takeScreenshot: 10-admin-bani
+- swipe: { start: "50%,45%", end: "50%,98%" }
+- tapOn: "Clienți"
+- waitForAnimationToEnd
+- takeScreenshot: 11-admin-clienti
+- tapOn: "Plăți"
+- waitForAnimationToEnd
+- takeScreenshot: 12-admin-plati

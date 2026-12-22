@@ -1,0 +1,106 @@
+# Aplicația iOS, construită pe Mac-ul gratuit din GitHub (fără Mac, fără Expo).
+#   simulator  → pornește aplicația pe un iPhone simulat, intră în contul demo și face capturi
+#   testflight → o semnează și o urcă în TestFlight (NU o publică în App Store)
+# Pornește din Actions → iOS → Run workflow, sau când se schimbă ci/build.txt (primul rând = ce rulează).
+name: iOS
+on:
+  workflow_dispatch:
+    inputs:
+      ce:
+        description: Ce construim
+        type: choice
+        options: [testflight, simulator]
+        default: testflight
+  push:
+    paths: [ci/build.txt]
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ce: ${{ steps.ce.outputs.ce }}
+      ready: ${{ steps.apple.outputs.ready }}
+      team: ${{ steps.apple.outputs.team }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ce
+        env:
+          CE: ${{ inputs.ce }}
+        run: echo "ce=${CE:-$(head -n1 ci/build.txt | tr -d '[:space:]')}" >> "$GITHUB_OUTPUT"
+      - id: apple
+        name: Verifică legătura cu Apple
+        if: steps.ce.outputs.ce == 'testflight'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node ci/apple.mjs
+
+  simulator:
+    needs: plan
+    if: needs.plan.outputs.ce == 'simulator'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios
+        env: { CI: '1' }
+      - name: Construiește
+        working-directory: ios
+        run: |
+          set -o pipefail
+          NAME=$(basename *.xcworkspace .xcworkspace)
+          xcodebuild -workspace "$NAME.xcworkspace" -scheme "$NAME" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|\*\* BUILD" "$RUNNER_TEMP/build.log" | head -40; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          tail -2 "$RUNNER_TEMP/build.log"
+      - name: Pornește pe iPhone și fă capturi
+        env: { MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000', MAESTRO_CLI_NO_ANALYTICS: '1' }
+        run: |
+          mkdir -p capturi
+          UDID=$(xcrun simctl list devices available -j | node -e "const d=JSON.parse(require('fs').readFileSync(0)).devices;const k=Object.keys(d).filter(x=>/iOS-26/.test(x)).sort().reverse();for(const r of k){const p=d[r].find(x=>x.name==='iPhone 17 Pro');if(p){console.log(p.udid);break}}")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$UDID" "$(ls -d ios/build/Build/Products/Release-iphonesimulator/*.app | head -1)"
+          curl -fsSL https://get.maestro.mobile.dev | bash > /dev/null
+          cd capturi
+          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../ci/demo.yaml || RC=$?
+          xcrun simctl io "$UDID" screenshot final.png
+          xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "ProjectX" AND messageType == error' 2>/dev/null | tail -40 > erori.txt || true
+          exit "${RC:-0}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturi, path: capturi, retention-days: 7 }
+
+  testflight:
+    needs: plan
+    if: needs.plan.outputs.ready == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npx expo prebuild --platform ios
+        env: { CI: '1' }
+      - name: Semnează și urcă în TestFlight
+        working-directory: ci
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          TEAM_ID: ${{ needs.plan.outputs.team }}
+          BUILD_NUMBER: ${{ github.run_number }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+          LC_ALL: en_US.UTF-8
+        run: fastlane testflight_build

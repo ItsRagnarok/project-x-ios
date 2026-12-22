@@ -1,0 +1,38 @@
+# Semnează aplicația și o urcă în TestFlight. Certificatul se face la fiecare construcție
+# și se anulează la final (nu afectează versiunile deja urcate), deci nu păstrăm nimic secret.
+default_platform(:ios)
+
+BUNDLE = "ro.electrofield.projectx"
+
+lane :testflight_build do
+  setup_ci
+  ios = File.expand_path("../../ios", __dir__)
+  name = File.basename(Dir["#{ios}/*.xcworkspace"].first, ".xcworkspace")
+  key = app_store_connect_api_key(key_id: ENV["ASC_KEY_ID"].strip, issuer_id: ENV["ASC_ISSUER_ID"].strip, key_content: "#{ENV['ASC_KEY_P8'].strip}\n")
+  tmp = ENV["RUNNER_TEMP"] || "/tmp"
+  cert_id = nil
+  begin
+    get_certificates(api_key: key, force: true, output_path: tmp)
+    cert_id = lane_context[SharedValues::CERT_CERTIFICATE_ID]
+    get_provisioning_profile(api_key: key, app_identifier: BUNDLE, cert_id: cert_id, force: true, provisioning_name: "Project X CI", output_path: tmp)
+    profile = lane_context[SharedValues::SIGH_NAME]
+
+    update_code_signing_settings(path: "#{ios}/#{name}.xcodeproj", targets: [name], use_automatic_signing: false, team_id: ENV["TEAM_ID"],
+      code_sign_identity: "Apple Distribution", profile_name: profile, bundle_identifier: BUNDLE)
+    Dir["#{ios}/#{name}/*.entitlements"].each { |f| File.write(f, File.read(f).sub("<string>development</string>", "<string>production</string>")) }
+    increment_build_number(xcodeproj: "#{ios}/#{name}.xcodeproj", build_number: ENV["BUILD_NUMBER"])
+    set_info_plist_value(path: "#{ios}/#{name}/Info.plist", key: "CFBundleVersion", value: ENV["BUILD_NUMBER"])
+
+    build_app(workspace: "#{ios}/#{name}.xcworkspace", scheme: name, configuration: "Release", output_directory: tmp, output_name: "ProjectX.ipa",
+      export_method: "app-store", export_options: { signingStyle: "manual", teamID: ENV["TEAM_ID"], provisioningProfiles: { BUNDLE => profile } })
+    upload_to_testflight(api_key: key, ipa: "#{tmp}/ProjectX.ipa", skip_waiting_for_build_processing: true)
+  ensure
+    if cert_id
+      begin
+        Spaceship::ConnectAPI::Certificate.get(certificate_id: cert_id).delete!
+      rescue => e
+        UI.important("Certificatul temporar a rămas în cont: #{e.message}")
+      end
+    end
+  end
+end
