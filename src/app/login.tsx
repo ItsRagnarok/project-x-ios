@@ -90,7 +90,8 @@ export default function Login() {
               textContentType="oneTimeCode"
               autoComplete="one-time-code"
               autoFocus
-              style={{ textAlign: 'center', fontSize: 26, letterSpacing: 10 }}
+              // fără letterSpacing: iOS refolosește căsuța și rărește literele și în alte câmpuri
+              style={{ textAlign: 'center', fontSize: 26, fontVariant: ['tabular-nums'] }}
               onSubmitEditing={() => void verify()}
             />
             <ErrorNote>{error}</ErrorNote>

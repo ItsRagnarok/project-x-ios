@@ -24,7 +24,7 @@ function Root() {
       <StatusBar style={signedIn ? 'dark' : 'light'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.ground } }}>
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(app)" />
+          <Stack.Screen name="(app)" options={{ statusBarStyle: 'dark' }} />
           {/* „De la cine vin banii”: fereastră care urcă de jos, ca pe site */}
           <Stack.Screen
             name="bani"
@@ -38,7 +38,7 @@ function Root() {
           />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>
-          <Stack.Screen name="login" />
+          <Stack.Screen name="login" options={{ statusBarStyle: 'light' }} />
         </Stack.Protected>
       </Stack>
     </>

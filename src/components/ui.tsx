@@ -113,7 +113,7 @@ export const s = StyleSheet.create({
   sectionText: { fontSize: 20, fontWeight: '600', letterSpacing: -0.3, color: C.ink },
   aside: { fontSize: 13, color: C.muted },
   btn: { minHeight: 52, borderRadius: 16, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
-  btnPlain: { backgroundColor: 'transparent' },
+  btnPlain: { backgroundColor: 'rgba(17,17,17,0.06)' },
   btnText: { color: C.white, fontSize: 16, fontWeight: '600' },
   label: { fontSize: 14, fontWeight: '500', color: C.ink },
   input: { minHeight: 52, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink },

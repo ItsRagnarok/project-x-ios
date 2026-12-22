@@ -19,3 +19,9 @@ appId: ro.electrofield.projectx
 - tapOn: ".*Total încasat luna curentă.*"
 - waitForAnimationToEnd
 - takeScreenshot: 14-admin-bani
+- swipe: { start: "50%,46%", end: "50%,98%", duration: 300 }
+- waitForAnimationToEnd
+- tapOn: "(?-i)Clienți"
+- tapOn: ".*Cafeneaua Demo.*"
+- waitForAnimationToEnd
+- takeScreenshot: 15-admin-client

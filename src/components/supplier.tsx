@@ -58,7 +58,7 @@ export function IncomingPayouts({ supplierId, payouts, onChange }: { supplierId:
           {p.status === 'neprimit' && <Pill kind="late">Ai spus că n-ai primit · {formatDateTime(p.responded_at)}</Pill>}
           <ErrorNote>{r.error}</ErrorNote>
           {canAnswer ? (
-            <View style={{ gap: 4 }}>
+            <View style={{ gap: 8 }}>
               <Button title={p.status === 'neprimit' ? 'I-am primit între timp' : 'Am primit banii'} busy={r.busy} onPress={() => void answer(p, true)} />
               {p.status === 'trimis' && <Button kind="plain" title="Încă nu i-am primit" disabled={r.busy} onPress={() => void answer(p, false)} />}
             </View>

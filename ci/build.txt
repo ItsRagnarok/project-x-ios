@@ -1,3 +1,3 @@
 simulator
-4
+5
 ["macos-26"]
