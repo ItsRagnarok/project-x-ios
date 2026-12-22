@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ios-${{ github.ref }}
+  group: ios-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -45,8 +45,13 @@ jobs:
   simulator:
     needs: plan
     if: needs.plan.outputs.ce == 'simulator'
-    runs-on: macos-26
-    timeout-minutes: 45
+    # două feluri de Mac: care e liber primul face capturile
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,7 +65,7 @@ jobs:
           set -o pipefail
           NAME=$(basename *.xcworkspace .xcworkspace)
           xcodebuild -workspace "$NAME.xcworkspace" -scheme "$NAME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO \
             COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|\*\* BUILD" "$RUNNER_TEMP/build.log" | head -40; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           tail -2 "$RUNNER_TEMP/build.log"
       - name: Pornește pe iPhone și fă capturi
@@ -79,7 +84,7 @@ jobs:
           exit "${RC:-0}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: capturi, path: capturi, retention-days: 7 }
+        with: { name: 'capturi-${{ matrix.mac }}', path: capturi, retention-days: 7 }
 
   testflight:
     needs: plan
