@@ -37,10 +37,11 @@ appId: ro.electrofield.projectx
 - tapOn: "Client nou"
 - waitForAnimationToEnd
 - takeScreenshot: 17-admin-client-nou
-- tapOn: "Persoană de contact"
+- tapOn: { point: "84%,59%" }
+- tapOn: { point: "50%,30%" }
 - inputText: "Test Nou"
-- tapOn: "Trimite invitația"
-- scrollUntilVisible: { element: "Mai departe: serviciile", direction: DOWN }
+- pressKey: Enter
+- waitForAnimationToEnd
 - tapOn: "Mai departe: serviciile"
 - waitForAnimationToEnd
 - tapOn: ".*SEO.*"
