@@ -9,7 +9,7 @@ on:
       ce:
         description: Ce construim
         type: choice
-        options: [testflight, simulator, ipa]
+        options: [testflight, simulator, ipa, stare]
         default: testflight
   push:
     paths: [ci/build.txt]
@@ -38,8 +38,9 @@ jobs:
           echo "mac=$(sed -n 3p ci/build.txt)" >> "$GITHUB_OUTPUT"
       - id: apple
         name: Verifică legătura cu Apple
-        if: steps.ce.outputs.ce == 'testflight'
+        if: steps.ce.outputs.ce == 'testflight' || steps.ce.outputs.ce == 'stare'
         env:
+          CE: ${{ steps.ce.outputs.ce }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

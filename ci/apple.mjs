@@ -52,5 +52,17 @@ say(`Certificate în cont: ${certs.length}${certs.length ? ` (${kinds.join('; ')
 
 const app = (await asc(`apps?filter[bundleId]=${BUNDLE}`)).find((a) => a.attributes.bundleId === BUNDLE)
 if (!app) stop(`Cheia e bună. Mai trebuie creată aplicația: appstoreconnect.apple.com → Apps → + → New App → Bundle ID „${BUNDLE}”. Apoi pornește din nou.`)
+if (process.env.CE === 'stare') {
+  const builds = await asc(`builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5&fields[builds]=version,processingState,uploadedDate,expired,usesNonExemptEncryption`)
+  if (!builds.length) say('Nicio versiune vizibilă încă: Apple o procesează.')
+  for (const b of builds) {
+    const beta = await asc(`builds/${b.id}/buildBetaDetail`)
+    say(`Versiunea ${b.attributes.version}: ${b.attributes.processingState}, intern ${beta?.attributes.internalBuildState}, extern ${beta?.attributes.externalBuildState}, urcată ${b.attributes.uploadedDate}`)
+  }
+  const groups = await asc(`apps/${app.id}/betaGroups?fields[betaGroups]=isInternalGroup,hasAccessToAllBuilds`)
+  say(`Grupuri de testeri: ${groups.length} (${groups.map((g) => `${g.attributes.isInternalGroup ? 'intern' : 'extern'}${g.attributes.hasAccessToAllBuilds ? ', primește tot' : ''}`).join('; ')})`)
+  out('ready', 'false')
+  process.exit(0)
+}
 say(`✅ Totul e legat: ${app.attributes.name}. Pornește construcția pentru TestFlight.`)
 out('ready', 'true')
