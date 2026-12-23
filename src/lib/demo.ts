@@ -28,8 +28,8 @@ export function setDemo(r: DemoRole | null) {
   void (r ? AsyncStorage.setItem(KEY, r) : AsyncStorage.removeItem(KEY)).catch(() => {})
 }
 
-interface Service { id: string; name: string; description: string; supplier: string; price: number; share: number; cycle: Cycle; offered: boolean }
-interface Sub { id: string; client: string; service: string; start: string; next: string | null; progress: number; stage: string; updated: string; done: string; todo: string }
+interface Service { id: string; name: string; description: string; supplier: string; price: number; share: number; cycle: Cycle; offered: boolean; shares?: { supplier_id: string; share_bani: number }[]; pick?: boolean }
+interface Sub { id: string; client: string; service: string; start: string; next: string | null; progress: number; stage: string; updated: string; done: string; todo: string; ended?: string }
 interface Inv extends Omit<Invoice, 'status' | 'days_late' | 'service_name' | 'amount_bani'> { sub: string; payout: string | null }
 interface Pay extends Omit<Payout, 'items' | 'supplier_name'> { invoices: string[] }
 interface Db {
@@ -143,6 +143,20 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
     return [...d.invoices.filter((i) => inMonth(i.issue_date)).map((i) => job(subOf(i), i.issue_date, !!i.paid_at)), ...d.subs.filter((x) => inMonth(x.next)).map((x) => job(x, x.next!, false))]
   }
 
+  /** Serviciu nou la un client: factura se emite din prima zi, ca în baza de date. */
+  const subscribe = (c: string, s: string, start: string) => {
+    const cycle = service(s).cycle, sid = id('a')
+    let next: string | null = start
+    const step = () => (cycle === 'o_data' ? null : cycle === 'lunar' ? monthLater(next!) : day(next!, 365))
+    while (next && next < t && cycle !== 'o_data') next = step()
+    d.subs.push({ id: sid, client: c, service: s, start, next, progress: 0, stage: 'Urmează să înceapă', updated: new Date().toISOString(), done: '', todo: '' })
+    if (next === t || (next && next < t)) {
+      d.invoices.push({ id: id('i'), number: `DEMO-${String(d.invoices.length + 1).padStart(4, '0')}`, sub: sid, issue_date: t, due_date: day(t, 10), paid_at: null, delay_reason: null, delay_reason_at: null, admin_note: null, client_paid_at: null, client_paid_code: null, client_paid_proof: null, file_path: null, file_name: null, payout: null })
+      d.subs[d.subs.length - 1].next = step()
+    }
+    return sid
+  }
+
   switch (fn) {
     case 'me': {
       const base = { id: 'demo', email: DEMO_EMAIL, client_id: null, supplier_id: null, client_name: null, supplier_name: null }
@@ -164,10 +178,10 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
     }
     case 'month_jobs': return jobs()
     case 'client_view': {
-      const c = client(a.p_client), x = overdueOf(c.id), mine = d.subs.filter((s) => s.client === c.id)
+      const c = client(a.p_client), x = overdueOf(c.id), mine = d.subs.filter((s) => s.client === c.id && !(s.ended && s.ended < t))
       return {
         client: { id: c.id, name: c.name, contact_name: c.contact, phone: c.phone, email: c.email, invited_at: null, has_logged_in: c.seen },
-        subscriptions: mine.map((s) => { const v = service(s.service); return { id: s.id, service_id: v.id, service_name: v.name, supplier_name: role === 'client' ? null : supplier(v.supplier).name, price_bani: v.price, cycle: v.cycle, start_date: s.start, next_billing: s.next, ended_at: null, progress: s.progress, stage: s.stage, progress_updated_at: s.updated } }),
+        subscriptions: mine.map((s) => { const v = service(s.service); return { id: s.id, service_id: v.id, service_name: v.name, supplier_name: role === 'client' ? null : supplier(v.supplier).name, price_bani: v.price, cycle: v.cycle, start_date: s.start, next_billing: s.next, ended_at: s.ended ?? null, progress: s.progress, stage: s.stage, progress_updated_at: s.updated } }),
         available_services: d.services.filter((v) => v.offered && !mine.some((s) => s.service === v.id)).map((v) => ({ id: v.id, name: v.name, description: v.description, price_bani: v.price, cycle: v.cycle, requested: d.requests.some((r) => r.client === c.id && r.service === v.id && r.status === 'noua') })),
         invoices: ofClient(c.id).sort((p, q) => q.issue_date.localeCompare(p.issue_date)).map(toInvoice),
         overdue: { count: x.length, amount_bani: sum(x, (i) => svcOf(i).price), days_late: x.length ? Math.max(...x.map((i) => daysBetween(i.due_date, t))) : 0 },
@@ -181,7 +195,7 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
         supplier: { ...s, phone: '', email: null, is_owner: false }, month_start: m0,
         month: { total_bani: total, paid_by_clients_bani: by('primit', 'trimis', 'de_trimis'), pending_bani: total - received, received_bani: received, sent_bani: by('trimis') },
         payouts: payouts(s.id),
-        rows: d.subs.filter((x) => service(x.service).supplier === s.id).map((x) => { const v = service(x.service); return { subscription_id: x.id, client_id: x.client, client_name: client(x.client).name, service_name: v.name, cycle: v.cycle, share_bani: v.share, later_share_bani: v.share, price_bani: null, next_billing: x.next, ended_at: null, progress: x.progress, stage: x.stage, progress_updated_at: x.updated, client_late: null, partners: null, is_new: false, start_date: x.start } }),
+        rows: d.subs.filter((x) => service(x.service).supplier === s.id).map((x) => { const v = service(x.service); return { subscription_id: x.id, client_id: x.client, client_name: client(x.client).name, service_name: v.name, cycle: v.cycle, share_bani: v.share, later_share_bani: v.share, price_bani: null, next_billing: x.next, ended_at: x.ended ?? null, progress: x.progress, stage: x.stage, progress_updated_at: x.updated, client_late: null, partners: null, is_new: false, start_date: x.start } }),
         services: [],
       } satisfies SupplierView
     }
@@ -202,7 +216,7 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
     })
     case 'client_finished': return []
     case 'requests_list': return d.requests.map((r): RequestRow => { const v = service(r.service); return { id: r.id, status: r.status, created_at: r.at, client_id: r.client, client_name: client(r.client).name, service_id: v.id, service_name: v.name, price_bani: v.price, cycle: v.cycle, supplier_name: supplier(v.supplier).name } })
-    case 'services_catalog': return d.services.map((v): CatalogService => ({ id: v.id, name: v.name, description: v.description, supplier_id: v.supplier, supplier_name: supplier(v.supplier).name, price_bani: v.price, share_bani: v.share, cycle: v.cycle, active: true, shares: [{ supplier_id: v.supplier, supplier_name: supplier(v.supplier).name, share_bani: v.share }], pick_one: false, profit_bani: v.price - v.share, subscriptions: d.subs.filter((s) => s.service === v.id).length }))
+    case 'services_catalog': return d.services.map((v): CatalogService => ({ id: v.id, name: v.name, description: v.description, supplier_id: v.supplier, supplier_name: supplier(v.supplier).name, price_bani: v.price, share_bani: v.share, cycle: v.cycle, active: v.offered, shares: (v.shares ?? [{ supplier_id: v.supplier, share_bani: v.share }]).map((x) => ({ ...x, supplier_name: supplier(x.supplier_id).name })), pick_one: v.pick ?? false, profit_bani: v.price - v.share, subscriptions: d.subs.filter((s) => s.service === v.id).length }))
     case 'members_list': return [...d.members]
     case 'payouts_overview': {
       const open = d.invoices.filter((i) => !i.payout)
@@ -232,7 +246,7 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
     case 'resolve_request': {
       const r = d.requests.find((x) => x.id === a.p_request)!
       r.status = a.p_approve ? 'aprobata' : 'respinsa'
-      if (a.p_approve) d.subs.push({ id: id('a'), client: r.client, service: r.service, start: t, next: day(t, 1), progress: 0, stage: 'Urmează să înceapă', updated: new Date().toISOString(), done: '', todo: '' })
+      if (a.p_approve) subscribe(r.client, r.service, t)
       return null
     }
     case 'send_payouts': return (a.p_items as { supplier_id: string; amount_bani: number; invoice_ids?: string[] }[]).map((x) => {
@@ -247,6 +261,50 @@ export function demoRpc(fn: string, a: Args = {}): unknown {
       d.members.push({ id: mid, email: a.p_email, role: a.p_role, display_name: a.p_display_name, client_id: a.p_client, supplier_id: a.p_supplier, client_name: a.p_client ? client(a.p_client).name : null, supplier_name: a.p_supplier ? supplier(a.p_supplier).name : null, has_logged_in: false })
       return mid
     }
+    case 'save_client': {
+      const v = { name: a.p_name, contact: a.p_contact_name, phone: a.p_phone, email: a.p_email }
+      if (a.p_id) { Object.assign(client(a.p_id), v); return a.p_id }
+      const cid = id('c')
+      d.clients.push({ id: cid, ...v, seen: false })
+      return cid
+    }
+    case 'delete_client': {
+      const subs = new Set(d.subs.filter((x) => x.client === a.p_client).map((x) => x.id))
+      const gone = new Set(d.invoices.filter((i) => subs.has(i.sub)).map((i) => i.id))
+      d.payouts = d.payouts.filter((p) => !p.invoices.some((i) => gone.has(i)))
+      d.invoices = d.invoices.filter((i) => !gone.has(i.id)); d.subs = d.subs.filter((x) => !subs.has(x.id))
+      d.requests = d.requests.filter((r) => r.client !== a.p_client); d.members = d.members.filter((m) => m.client_id !== a.p_client); d.clients = d.clients.filter((c) => c.id !== a.p_client)
+      return null
+    }
+    case 'save_supplier': {
+      const v = { name: a.p_name, specialty: a.p_specialty }
+      if (a.p_id) { Object.assign(supplier(a.p_id), v); return a.p_id }
+      const fid = id('f')
+      d.suppliers.push({ id: fid, ...v })
+      return fid
+    }
+    case 'save_service': {
+      const shares = [...a.p_shares].sort((x, y) => y.share_bani - x.share_bani)
+      const v = { name: a.p_name, description: a.p_description, supplier: shares[0].supplier_id, price: a.p_price_bani, share: a.p_pick_one ? shares[0].share_bani : sum(shares, (x) => x.share_bani), cycle: a.p_cycle, offered: a.p_active, shares: a.p_shares, pick: a.p_pick_one }
+      if (a.p_id) { Object.assign(service(a.p_id), v); return a.p_id }
+      const vid = id('v')
+      d.services.push({ id: vid, ...v })
+      return vid
+    }
+    case 'add_subscription': {
+      let sid = a.p_service
+      // preț special: un pachet doar pentru clientul ăsta
+      if (a.p_price_bani != null || a.p_share_bani != null) {
+        const v = service(sid)
+        sid = id('v')
+        d.services.push({ ...v, id: sid, offered: false, price: a.p_price_bani ?? v.price, share: a.p_share_bani ?? v.share, shares: undefined, pick: false, supplier: a.p_supplier ?? v.supplier })
+      }
+      const r = d.requests.find((x) => x.client === a.p_client && x.service === a.p_service && x.status === 'noua')
+      if (r) r.status = 'aprobata'
+      return subscribe(a.p_client, sid, a.p_start)
+    }
+    case 'end_subscription': Object.assign(d.subs.find((x) => x.id === a.p_sub)!, { ended: a.p_end, next: null }); return null
+    case 'set_invoice_file': Object.assign(invoice(a.p_invoice), { file_path: a.p_path, file_name: a.p_name }); return null
     case 'remove_member': d.members = d.members.filter((m) => m.id !== a.p_member); return null
     default: return null
   }

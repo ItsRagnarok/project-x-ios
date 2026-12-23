@@ -59,7 +59,8 @@
         {
           "color": "#0E0E0D"
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true,

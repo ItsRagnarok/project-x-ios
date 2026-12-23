@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker'
 import * as ImagePicker from 'expo-image-picker'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
@@ -6,7 +7,7 @@ import { api, type Invoice } from '../lib/api'
 import { dayInRomania, formatDate, formatDateTime, formatLei, todayISO } from '../lib/shared'
 import { useRun } from '../lib/useRun'
 import { C } from '../theme'
-import { Pill, Sheet } from './kit'
+import { DateField, Pill, Sheet } from './kit'
 import { Button, ErrorNote, Input, Muted, s, tap } from './ui'
 
 /** Deschide un fișier privat (factura PDF, dovada plății) cu un link valabil 10 minute. */
@@ -63,6 +64,7 @@ export function InvoiceCard({ inv, mode, clientId, onChange }: { inv: Invoice; m
         </View>
       )}
       {mode === 'admin' && inv.status !== 'platita' && <MarkPaid inv={inv} onDone={onChange} />}
+      {mode === 'admin' && <UploadInvoice inv={inv} clientId={clientId} onDone={onChange} />}
       {mode === 'admin' && inv.status === 'platita' && <UnmarkPaid inv={inv} onDone={onChange} />}
     </View>
   )
@@ -172,7 +174,7 @@ function MarkPaid({ inv, onDone }: { inv: Invoice; onDone: () => void }) {
             </Pressable>
           ))}
         </View>
-        <Input label="Data plății (AAAA-LL-ZZ)" value={date} onChangeText={setDate} keyboardType="numbers-and-punctuation" maxLength={10} />
+        <DateField label="Data plății" value={date} onChange={setDate} />
         <Muted>Contează la „Total încasat” în luna acestei date.</Muted>
         <ErrorNote>{r.error}</ErrorNote>
         <Button title={r.busy ? 'Se salvează…' : `Confirm plata de ${formatLei(inv.amount_bani)}`} busy={r.busy} onPress={() => {
@@ -180,6 +182,26 @@ function MarkPaid({ inv, onDone }: { inv: Invoice; onDone: () => void }) {
           void r.run(() => api.markPaid(inv.id, date), () => { setOpen(false); onDone() })
         }} />
       </Sheet>
+    </>
+  )
+}
+
+/** Administratorul pune factura (PDF sau poză) din „Fișiere”; clientul o poate deschide. */
+function UploadInvoice({ inv, clientId, onDone }: { inv: Invoice; clientId: string; onDone: () => void }) {
+  const r = useRun()
+  async function pick() {
+    const res = await DocumentPicker.getDocumentAsync({ type: ['application/pdf', 'image/*'], copyToCacheDirectory: true })
+    if (res.canceled) return
+    const f = res.assets[0]
+    const ext = (f.name.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? 'pdf').toLowerCase()
+    const path = await api.uploadDocument(`${clientId}/${inv.id}/factura-${Date.now()}.${ext}`, f.uri, f.mimeType ?? 'application/pdf')
+    await api.setInvoiceFile(inv.id, path, f.name)
+    onDone()
+  }
+  return (
+    <>
+      <ErrorNote>{r.error}</ErrorNote>
+      <Button kind="plain" title={inv.file_path ? 'Înlocuiește factura' : 'Încarcă factura (PDF)'} busy={r.busy} onPress={() => void r.run(pick)} />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { demoActive, demoRpc } from './demo'
 import { supabase } from './supabase'
-import type { AdminOverview, CatalogService, ClientRow, ClientView, FinishedWork, Me, MemberRow, MoneyItem, MonthJob, Payout, PayoutOpenItem, PayoutsOverview, RequestRow, Role, SupplierRow, SupplierSummary, SupplierView, WorkNotes } from '../shared/types'
+import type { AdminOverview, CatalogService, ClientRow, ClientView, Cycle, FinishedWork, Me, MemberRow, MoneyItem, MonthJob, Payout, PayoutOpenItem, PayoutsOverview, RequestRow, Role, ServiceShare, SupplierRow, SupplierSummary, SupplierView, WorkNotes } from '../shared/types'
 
 export type * from '../shared/types'
 
@@ -58,6 +58,23 @@ export const api = {
   membersList: () => rpc<MemberRow[]>('members_list'),
   addMember: (a: { email: string; role: Role; display_name: string; client_id: string | null; supplier_id: string | null }) =>
     rpc<string>('add_member', { p_email: a.email, p_role: a.role, p_display_name: a.display_name, p_client: a.client_id, p_supplier: a.supplier_id }),
+  saveClient: (a: { id: string | null; name: string; contact_name: string; phone: string; email: string }) =>
+    rpc<string>('save_client', { p_id: a.id, p_name: a.name, p_contact_name: a.contact_name, p_phone: a.phone, p_email: a.email }),
+  deleteClient: (clientId: string) => rpc<void>('delete_client', { p_client: clientId }),
+  saveSupplier: (a: { id: string | null; name: string; specialty: string; phone: string; email: string; is_owner: boolean }) =>
+    rpc<string>('save_supplier', { p_id: a.id, p_name: a.name, p_specialty: a.specialty, p_phone: a.phone, p_email: a.email, p_is_owner: a.is_owner }),
+  saveService: (a: { id: string | null; name: string; description: string; price_bani: number; cycle: Cycle; active: boolean; shares: ServiceShare[]; pick_one: boolean }) =>
+    rpc<string>('save_service', {
+      p_id: a.id, p_name: a.name, p_description: a.description, p_price_bani: a.price_bani, p_cycle: a.cycle, p_active: a.active,
+      p_shares: a.shares.map((x) => ({ supplier_id: x.supplier_id, share_bani: x.share_bani })), p_pick_one: a.pick_one,
+    }),
+  addSubscription: (clientId: string, serviceId: string, start: string, terms?: { price_bani: number | null; share_bani: number | null; first_share_bani: number | null }, supplierId?: string | null) =>
+    rpc<string>('add_subscription', {
+      p_client: clientId, p_service: serviceId, p_start: start, p_price_bani: terms?.price_bani ?? null, p_share_bani: terms?.share_bani ?? null,
+      p_first_share_bani: terms?.first_share_bani ?? null, p_supplier: supplierId ?? null,
+    }),
+  endSubscription: (subId: string, end: string) => rpc<void>('end_subscription', { p_sub: subId, p_end: end }),
+  setInvoiceFile: (invoiceId: string, path: string, name: string) => rpc<void>('set_invoice_file', { p_invoice: invoiceId, p_path: path, p_name: name }),
   removeMember: (memberId: string) => rpc<void>('remove_member', { p_member: memberId }),
   markPaid: (invoiceId: string, paidAt: string) => rpc<void>('mark_invoice_paid', { p_invoice: invoiceId, p_paid_at: paidAt }),
   unmarkPaid: (invoiceId: string) => rpc<void>('unmark_invoice_paid', { p_invoice: invoiceId }),
@@ -94,7 +111,7 @@ export const api = {
     if (demoActive()) return path
     const body = await (await fetch(uri)).arrayBuffer()
     const { error } = await supabase.storage.from('documents').upload(path, body, { upsert: false, contentType })
-    if (error) throw new ApiError(/size|large/i.test(error.message) ? 'Fișierul e prea mare (cel mult 10 MB).' : `Fișierul nu s-a încărcat: ${error.message}`)
+    if (error) throw new ApiError(/size|large/i.test(error.message) ? 'Fișierul e prea mare (cel mult 10 MB).' : /mime|type/i.test(error.message) ? 'Fișierul trebuie să fie PDF sau imagine.' : `Fișierul nu s-a încărcat: ${error.message}`)
     return path
   },
   /** Link temporar (10 minute) ca să deschizi un fișier. */

@@ -25,3 +25,31 @@ appId: ro.electrofield.projectx
 - tapOn: ".*Cafeneaua Demo.*"
 - waitForAnimationToEnd
 - takeScreenshot: 15-admin-client
+- tapOn: "Adaugă un serviciu"
+- waitForAnimationToEnd
+- tapOn: ".*Google Ads.*"
+- waitForAnimationToEnd
+- takeScreenshot: 16-admin-adauga-serviciu
+- tapOn: "Anulează"
+- waitForAnimationToEnd
+- tapOn: { point: "9%,9%" }
+- waitForAnimationToEnd
+- tapOn: "Client nou"
+- waitForAnimationToEnd
+- takeScreenshot: 17-admin-client-nou
+- tapOn: "Persoană de contact"
+- inputText: "Test Nou"
+- tapOn: "Trimite invitația"
+- scrollUntilVisible: { element: "Mai departe: serviciile", direction: DOWN }
+- tapOn: "Mai departe: serviciile"
+- waitForAnimationToEnd
+- tapOn: ".*SEO.*"
+- waitForAnimationToEnd
+- takeScreenshot: 18-admin-client-servicii
+- tapOn: "Anulează"
+- waitForAnimationToEnd
+- tapOn: "(?-i)Servicii"
+- waitForAnimationToEnd
+- tapOn: "Serviciu nou"
+- waitForAnimationToEnd
+- takeScreenshot: 19-admin-serviciu-nou

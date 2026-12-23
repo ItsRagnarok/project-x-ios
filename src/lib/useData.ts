@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusEffect } from 'expo-router'
+import { useCallback, useRef, useState } from 'react'
+import { AppState } from 'react-native'
 
 /** Ultimele date primite, ca ecranul să apară instant când revii pe el. */
 const cache = new Map<string, unknown>()
@@ -30,9 +32,12 @@ export function useData<T>(key: string | null, load: () => Promise<T>) {
     setRefreshing(false)
   }, [reload])
 
-  useEffect(() => {
+  // date proaspete de fiecare dată când ecranul apare sau aplicația revine în față
+  useFocusEffect(useCallback(() => {
     void reload()
-  }, [reload])
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') void reload() })
+    return () => sub.remove()
+  }, [reload]))
 
   return { data, error, reload, refresh, refreshing }
 }

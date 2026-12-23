@@ -6,12 +6,14 @@ import { formatDate, formatLei } from '../../lib/shared'
 import { useData } from '../../lib/useData'
 import { C } from '../../theme'
 import { List, ListRow, Pill } from '../kit'
-import { Card, ErrorNote, Loading, Muted, Screen, SectionTitle, s } from '../ui'
+import { NewClientSheet } from './forms'
+import { Button, Card, ErrorNote, Loading, Muted, Screen, SectionTitle, s } from '../ui'
 
 /** Administratorul: toți clienții. Restanțele sus, apoi restul în ordine alfabetică. */
 export function AdminClients() {
   const list = useData('clients_list', api.clientsList)
   const [q, setQ] = useState('')
+  const [adding, setAdding] = useState(false)
   const rows = list.data
   if (!rows) return <Screen><ErrorNote>{list.error}</ErrorNote>{!list.error && <Loading />}</Screen>
 
@@ -24,6 +26,7 @@ export function AdminClients() {
 
   return (
     <Screen onRefresh={() => void list.refresh()} refreshing={list.refreshing}>
+      <Button title="Client nou" onPress={() => setAdding(true)} />
       <TextInput value={q} onChangeText={setQ} placeholder="Caută client" placeholderTextColor={C.faint} clearButtonMode="while-editing"
         accessibilityLabel="Caută client" style={[s.input, { backgroundColor: C.white }]} />
       {!needle && (
@@ -55,6 +58,7 @@ export function AdminClients() {
           ))}
         </List>
       )}
+      <NewClientSheet open={adding} onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); void list.reload(); open(id) }} />
     </Screen>
   )
 }

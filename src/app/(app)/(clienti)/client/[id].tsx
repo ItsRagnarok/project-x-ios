@@ -1,11 +1,13 @@
-import { Stack, useLocalSearchParams } from 'expo-router'
+import { router, Stack, useLocalSearchParams } from 'expo-router'
+import { useState } from 'react'
 import { Alert, Linking, Text, View } from 'react-native'
+import { AddSubscriptionSheet, EditClientSheet, EndSubscriptionSheet } from '../../../../components/admin/forms'
 import { Bar } from '../../../../components/kit'
 import { InvoiceCard } from '../../../../components/money'
 import { Button, Card, ErrorNote, Loading, Muted, Screen, SectionTitle, s } from '../../../../components/ui'
 import { api } from '../../../../lib/api'
 import { formatDate, formatDateTime, formatLei, perCycle, todayISO } from '../../../../lib/shared'
-import { useData } from '../../../../lib/useData'
+import { clearDataCache, useData } from '../../../../lib/useData'
 import { useRun } from '../../../../lib/useRun'
 import { C } from '../../../../theme'
 
@@ -14,6 +16,10 @@ export default function ClientDetail() {
   const { id } = useLocalSearchParams<{ id: string }>()
   const view = useData(`client_view:${id}`, () => api.clientView(id))
   const invite = useRun()
+  const del = useRun()
+  const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [ending, setEnding] = useState<{ id: string; name: string } | null>(null)
   const v = view.data
   const reload = () => void view.reload()
 
@@ -41,6 +47,7 @@ export default function ClientDetail() {
               }, reload)} />
           </>
         ) : null}
+        <Button kind="plain" title="Editează datele" onPress={() => setEditing(true)} />
       </Card>
 
       {v.overdue.count > 0 && (
@@ -64,15 +71,29 @@ export default function ClientDetail() {
             <Muted style={{ flexShrink: 1 }}>{x.stage || 'Urmează să înceapă'}</Muted>
             <Muted>{x.next_billing ? `factură ${formatDate(x.next_billing)}` : ''}</Muted>
           </View>
+          {x.ended_at ? <Muted>Se oprește pe {formatDate(x.ended_at)}.</Muted> : (
+            <Text accessibilityRole="button" onPress={() => setEnding({ id: x.id, name: x.service_name })} style={{ alignSelf: 'flex-start', paddingVertical: 4, fontSize: 13, color: C.muted, textDecorationLine: 'underline' }}>Oprește serviciul</Text>
+          )}
         </Card>
       ))}
+      <Button title="Adaugă un serviciu" onPress={() => setAdding(true)} />
 
       <SectionTitle aside={unpaid.length ? formatLei(unpaid.reduce((a, i) => a + i.amount_bani, 0)) : undefined}>De plată</SectionTitle>
       {unpaid.length === 0 && <Card><Muted>Totul e plătit.</Muted></Card>}
       {unpaid.map((i) => <InvoiceCard key={i.id} inv={i} mode="admin" clientId={v.client.id} onChange={reload} />)}
       {paid.length > 0 && <SectionTitle>Plătite</SectionTitle>}
       {paid.map((i) => <InvoiceCard key={i.id} inv={i} mode="admin" clientId={v.client.id} onChange={reload} />)}
-      <Muted>Clienții noi, serviciile și prețurile se modifică din site (project-x.electrofield.ro).</Muted>
+      <ErrorNote>{del.error}</ErrorNote>
+      <Text accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 10, color: C.lateText, fontWeight: '500', textDecorationLine: 'underline' }}
+        onPress={() => { if (!del.busy) Alert.alert(`Ștergi clientul ${v.client.name}?`, 'Serviciile se opresc, nu se mai emite nicio factură, iar contul lui nu mai funcționează. Banii deja încasați rămân în istoric.', [
+          { text: 'Nu', style: 'cancel' },
+          { text: 'Șterge clientul', style: 'destructive', onPress: () => void del.run(() => api.deleteClient(v.client.id), () => { clearDataCache(); router.back() }) },
+        ]) }}>Șterge clientul</Text>
+
+      <EditClientSheet open={editing} onClose={() => setEditing(false)} onSaved={reload}
+        initial={{ id: v.client.id, name: v.client.name, contact_name: v.client.contact_name, phone: v.client.phone, email: v.client.email ?? '' }} />
+      <AddSubscriptionSheet open={adding} clientId={v.client.id} activeServiceIds={subs.map((x) => x.service_id)} onClose={() => setAdding(false)} onSaved={reload} />
+      <EndSubscriptionSheet sub={ending} onClose={() => setEnding(null)} onSaved={reload} />
     </Screen>
   )
 }

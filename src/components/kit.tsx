@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react'
+import DateTimePicker from '@react-native-community/datetimepicker'
+import { useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { C } from '../theme'
-import { s, tap } from './ui'
+import { formatDate } from '../lib/shared'
+import { Input, s, tap } from './ui'
 
 /**
  * Fereastră nativă iOS care urcă de jos (pageSheet): se închide trăgând în jos
@@ -22,6 +24,30 @@ export function Sheet({ open, title, onClose, children }: { open: boolean; title
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
+  )
+}
+
+/** O dată (yyyy-mm-dd) aleasă din calendarul iPhone-ului. */
+export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (iso: string) => void }) {
+  const [open, setOpen] = useState(false)
+  // calendarul nativ nu există pe web (folosit doar la verificări)
+  if (Platform.OS === 'web') return <Input label={label} value={value} onChangeText={onChange} maxLength={10} />
+  const [y, m, d] = value.split('-').map(Number)
+  const pick = (at: Date) => onChange(`${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`)
+  const picker = (
+    <DateTimePicker mode="date" value={new Date(y, m - 1, d, 12)} display={Platform.OS === 'ios' ? 'compact' : 'default'} locale="ro-RO" themeVariant="light" accentColor={C.ink}
+      onValueChange={(_e, at) => { setOpen(false); pick(at) }} onDismiss={() => setOpen(false)} />
+  )
+  return (
+    <View style={[s.row, { alignItems: 'center', backgroundColor: C.white, borderRadius: 16, paddingHorizontal: 14, minHeight: 56 }]}>
+      <Text style={s.strong}>{label}</Text>
+      {Platform.OS === 'ios' ? picker : (
+        <>
+          <Text accessibilityRole="button" onPress={() => { tap(); setOpen(true) }} style={{ color: C.ink, textDecorationLine: 'underline' }}>{formatDate(value)}</Text>
+          {open && picker}
+        </>
+      )}
+    </View>
   )
 }
 
