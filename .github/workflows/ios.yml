@@ -140,28 +140,48 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: 'ipa-${{ matrix.mac }}', path: ipa/ProjectX.ipa, retention-days: 14, compression-level: 0 }
 
+  # Semnarea o face Apple, cu certificatul ținut la ei (nu creăm și nu ștergem certificate din cont).
   testflight:
     needs: plan
     if: needs.plan.outputs.ready == 'true'
     runs-on: ${{ fromJSON(needs.plan.outputs.mac)[0] }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - if: fromJSON(needs.plan.outputs.mac)[0] == 'xcode-27'
         run: sudo xcode-select -s /Applications/Xcode_27.2.app && xcodebuild -version
-      - uses: actions/setup-node@v4
+      # aplicația nesemnată se păstrează: dacă se oprește la semnare, a doua oară sărim peste construcție
+      - id: arhiva
+        uses: actions/cache/restore@v4
+        with:
+          path: arhiva
+          key: arhiva-${{ fromJSON(needs.plan.outputs.mac)[0] }}-${{ hashFiles('src/**', 'assets/**', 'app.json', 'package-lock.json') }}
+      - if: steps.arhiva.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: package-lock.json }
-      - run: npm ci --no-audit --no-fund
-      - run: npx expo prebuild --platform ios
+      - if: steps.arhiva.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund && npx expo prebuild --platform ios
         env: { CI: '1' }
+      - name: Construiește
+        if: steps.arhiva.outputs.cache-hit != 'true'
+        working-directory: ios
+        run: |
+          set -o pipefail
+          NAME=$(basename *.xcworkspace .xcworkspace)
+          mkdir -p ../arhiva && cp "$NAME/$NAME.entitlements" ../arhiva/app.entitlements
+          sed -i '' 's/<string>development</<string>production</' ../arhiva/app.entitlements
+          xcodebuild archive -workspace "$NAME.xcworkspace" -scheme "$NAME" -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -archivePath "$PWD/../arhiva/ProjectX.xcarchive" COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|\*\* ARCHIVE" "$RUNNER_TEMP/build.log" | head -40; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          tail -2 "$RUNNER_TEMP/build.log"
+      - if: steps.arhiva.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: arhiva, key: '${{ steps.arhiva.outputs.cache-primary-key }}' }
       - name: Semnează și urcă în TestFlight
-        working-directory: ci
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           TEAM_ID: ${{ needs.plan.outputs.team }}
           BUILD_NUMBER: ${{ github.run_number }}
-          FASTLANE_SKIP_UPDATE_CHECK: '1'
-          LC_ALL: en_US.UTF-8
-        run: fastlane testflight_build
+        run: bash ci/urca.sh

@@ -45,6 +45,11 @@ if (!caps.some((c) => c.attributes.capabilityType === 'PUSH_NOTIFICATIONS')) {
 }
 out('team', bundle.attributes.seedId)
 
+// doar numărăm certificatele, ca să știm dacă limita e atinsă (numele nu se afișează: jurnalul e public)
+const certs = await asc('certificates?limit=200')
+const kinds = certs.map((c) => `${c.attributes.certificateType} până la ${c.attributes.expirationDate?.slice(0, 10)}`)
+say(`Certificate în cont: ${certs.length}${certs.length ? ` (${kinds.join('; ')})` : ''}`)
+
 const app = (await asc(`apps?filter[bundleId]=${BUNDLE}`)).find((a) => a.attributes.bundleId === BUNDLE)
 if (!app) stop(`Cheia e bună. Mai trebuie creată aplicația: appstoreconnect.apple.com → Apps → + → New App → Bundle ID „${BUNDLE}”. Apoi pornește din nou.`)
 say(`✅ Totul e legat: ${app.attributes.name}. Pornește construcția pentru TestFlight.`)
